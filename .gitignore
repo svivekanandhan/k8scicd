@@ -1,0 +1,11 @@
+requirements.md
+
+# Kubernetes credentials and local kubeconfig files
+*.kubeconfig
+kubeconfig
+
+# Environment and local editor files
+.env
+.env.*
+.vscode/
+

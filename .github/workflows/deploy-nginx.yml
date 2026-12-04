@@ -1,0 +1,50 @@
+name: Deploy NGINX
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "k8s/**"
+      - ".github/workflows/deploy-nginx.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Validate and deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Validate manifests
+        run: |
+          kubectl apply --dry-run=client --validate=true -f k8s/namespace.yaml
+          kubectl apply --dry-run=client --validate=true -f k8s/deployment.yaml
+          kubectl apply --dry-run=client --validate=true -f k8s/service.yaml
+
+      - name: Configure cluster credentials
+        env:
+          KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG }}
+        run: |
+          if [ -z "$KUBECONFIG_BASE64" ]; then
+            echo "::error::The KUBECONFIG GitHub Actions secret is not configured"
+            exit 1
+          fi
+          echo "$KUBECONFIG_BASE64" | base64 --decode > "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+
+      - name: Apply manifests
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: |
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/nginx -n nginx-demo --timeout=180s
+          kubectl get all -n nginx-demo
