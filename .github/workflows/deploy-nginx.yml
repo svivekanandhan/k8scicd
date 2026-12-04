@@ -24,12 +24,6 @@ jobs:
       - name: Set up kubectl
         uses: azure/setup-kubectl@v4
 
-      - name: Validate manifests
-        run: |
-          kubectl apply --dry-run=client --validate=true -f k8s/namespace.yaml
-          kubectl apply --dry-run=client --validate=true -f k8s/deployment.yaml
-          kubectl apply --dry-run=client --validate=true -f k8s/service.yaml
-
       - name: Configure cluster credentials
         env:
           KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG }}
@@ -40,6 +34,14 @@ jobs:
           fi
           echo "$KUBECONFIG_BASE64" | base64 --decode > "$RUNNER_TEMP/kubeconfig"
           chmod 600 "$RUNNER_TEMP/kubeconfig"
+
+      - name: Validate manifests
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: |
+          kubectl apply --dry-run=client --validate=true -f k8s/namespace.yaml
+          kubectl apply --dry-run=client --validate=true -f k8s/deployment.yaml
+          kubectl apply --dry-run=client --validate=true -f k8s/service.yaml
 
       - name: Apply manifests
         env:
